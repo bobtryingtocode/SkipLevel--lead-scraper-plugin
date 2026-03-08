@@ -1,0 +1,8 @@
+{
+  "name": "Apollo Lead Scraper",
+  "version": "1.0.0",
+  "description": "Extract verified B2B leads and sales prospecting data. Apollo.io alternative API.",
+  "commands": ["commands/apollo-search.md"],
+  "agents": ["agents/lead-researcher.md"],
+  "skills": ["skills/b2b-prospecting.md"]
+}
