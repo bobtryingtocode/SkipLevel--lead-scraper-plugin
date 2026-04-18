@@ -22,8 +22,10 @@ polymarket-bot/
 │   │   └── example_strategy.py  # Placeholder mid-price strategy
 │   ├── scanner/
 │   │   └── market_scanner.py  # 24/7 scan loop with backoff
-│   └── execution/
-│       └── executor.py      # Order placement + risk checks
+│   ├── execution/
+│   │   └── executor.py      # Order placement + risk checks
+│   ├── journal.py           # SQLite trade journal (trades.db)
+│   └── report.py            # `python -m src.report` Markdown report CLI
 ├── requirements.txt
 └── .env.example
 ```
@@ -34,6 +36,21 @@ polymarket-bot/
 2. `pip install -r requirements.txt`
 3. Copy `.env.example` to `.env` and fill in your **burner wallet** key + RPC URL.
 4. `python -m src.main`
+
+## Trade tracking
+
+Every signal — submitted, rejected by risk caps, or errored — is written to a
+SQLite journal at `polymarket-bot/trades.db`. Generate a Markdown report at
+any time:
+
+```
+python -m src.report                  # print to stdout
+python -m src.report --out report.md  # write to file
+python -m src.report --limit 200      # include more recent rows
+```
+
+The report shows totals, notional traded by side, status breakdown, and the
+most recent orders with their reasons.
 
 ## Security
 

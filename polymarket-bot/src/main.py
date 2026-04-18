@@ -6,6 +6,7 @@ import signal
 from .clients.clob_client import PolymarketCLOBClient
 from .clients.gamma_client import GammaClient
 from .execution.executor import Executor
+from .journal import TradeJournal
 from .logger import configure_logging, get_logger
 from .scanner.market_scanner import MarketScanner
 from .strategy.example_strategy import WideSpreadMakerStrategy
@@ -22,7 +23,8 @@ async def _main() -> None:
     gamma = GammaClient()
     clob = PolymarketCLOBClient()
     strategy = WideSpreadMakerStrategy()
-    executor = Executor(clob)
+    journal = TradeJournal()
+    executor = Executor(clob, journal=journal, strategy_name=strategy.name)
     scanner = MarketScanner(gamma=gamma, clob=clob, strategy=strategy, executor=executor)
 
     stop = asyncio.Event()

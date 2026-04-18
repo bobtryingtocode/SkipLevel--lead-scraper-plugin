@@ -6,6 +6,7 @@ from py_clob_client.clob_types import OrderArgs
 
 from ..clients.clob_client import PolymarketCLOBClient
 from ..config import settings
+from ..journal import TradeJournal
 from ..logger import get_logger
 from ..strategy.base import Signal
 
@@ -17,10 +18,21 @@ class RiskBreachError(Exception):
 
 
 class Executor:
-    """Routes Signals to the CLOB after enforcing per-order and daily caps."""
+    """Routes Signals to the CLOB after enforcing per-order and daily caps.
 
-    def __init__(self, clob: PolymarketCLOBClient) -> None:
+    Every signal — accepted, rejected, or errored — is persisted to the trade
+    journal so you can audit the bot's behavior after the fact.
+    """
+
+    def __init__(
+        self,
+        clob: PolymarketCLOBClient,
+        journal: TradeJournal | None = None,
+        strategy_name: str = "unknown",
+    ) -> None:
         self._clob = clob
+        self._journal = journal or TradeJournal()
+        self._strategy_name = strategy_name
         self._daily_notional = 0.0
         self._daily_date = date.today()
 
@@ -44,9 +56,14 @@ class Executor:
             self._check_risk(signal)
         except RiskBreachError as e:
             log.warning("risk.block", reason=str(e), signal=signal.__dict__)
+            self._journal.record(
+                strategy=self._strategy_name,
+                signal=signal,
+                status="rejected",
+                reason=str(e),
+            )
             return None
 
-        # Convert USDC notional to share size at the limit price.
         size_shares = round(signal.size_usdc / max(signal.price, 0.01), 2)
         order = OrderArgs(
             token_id=signal.token_id,
@@ -55,7 +72,27 @@ class Executor:
             side=signal.side,
         )
         log.info("order.submit", signal=signal.__dict__, size_shares=size_shares)
-        result = await self._clob.place_order(order)
+        try:
+            result = await self._clob.place_order(order)
+        except Exception as e:
+            log.error("order.error", signal=signal.__dict__, error=str(e))
+            self._journal.record(
+                strategy=self._strategy_name,
+                signal=signal,
+                status="error",
+                size_shares=size_shares,
+                reason=str(e),
+            )
+            raise
+
         self._daily_notional += signal.size_usdc
+        self._journal.record(
+            strategy=self._strategy_name,
+            signal=signal,
+            status="submitted",
+            size_shares=size_shares,
+            order_id=result.get("orderID") if isinstance(result, dict) else None,
+            raw_response=result if isinstance(result, dict) else None,
+        )
         log.info("order.placed", result=result)
         return result
